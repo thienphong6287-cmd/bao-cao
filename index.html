@@ -102,23 +102,41 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 .cd .ac{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}.cd .ac button{flex:1 1 0;min-height:40px;padding:0 6px;font-size:14px;white-space:nowrap}
 .addc{display:flex;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
 .addc input{flex:1;background:var(--pan);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;font-size:16px}
+#rl{flex:1;overflow-y:auto;padding:12px 14px;display:grid;gap:10px;align-content:start}
+.rp{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:8px;cursor:pointer}
+.rp b{font-size:18px;word-break:break-all}.rp small{color:var(--mut)}
+.rp .ac{display:flex;gap:8px}.rp .ac button{flex:1 1 0;min-height:40px;font-size:14px}
+.newr{padding:12px 14px;border-bottom:1px solid var(--line)}.newr button{width:100%;min-height:52px;font-size:17px}
+#frm{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:flex-start;justify-content:center;z-index:22;padding:60px 16px 16px;overflow-y:auto}
+#frm.on{display:flex}#frm form{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:18px;width:100%;max-width:420px;display:grid;gap:10px}
+#frm h3{margin:0 0 4px;font-size:19px}#frm label{font-size:13px;color:var(--mut);display:grid;gap:4px}
+#frm input{background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;font-size:16px;color:var(--ink)}
+#frm .r{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
+.sub{font-size:13px;color:var(--mut);font-weight:400;display:block}#codes .top{flex-wrap:wrap}#codes .top #cBack{margin-right:auto}#codes .top h2{order:3;flex-basis:100%;font-size:19px;word-break:break-all}.cd .ac button[data-a=shoot]{flex-grow:1.4}
 @media (prefers-reduced-motion:reduce){#flash{transition:none}}
 </style>
 </head>
 <body>
 
+<section id="reps" class="scr on">
+  <div class="top"><h2>Báo cáo chụp hình</h2></div>
+  <div class="newr"><button class="pri" id="bNewRep">＋ Tạo báo cáo mới</button></div>
+  <div id="rl"></div>
+</section>
+
 <section id="codes" class="scr">
   <div class="top">
-    <button id="cBack" aria-label="Quay lại camera">‹ Camera</button>
-    <h2>Mã hàng</h2>
+    <button id="cBack" aria-label="Về danh sách báo cáo">‹ Báo cáo</button>
+    <h2 id="rTitle">Báo cáo</h2>
+    <button id="bEditRep">✎ Sửa</button>
     <button class="pri" id="bAll">Xuất tất cả</button>
   </div>
   <div class="addc"><input id="newCode" placeholder="Nhập mã hàng, VD 1704243.11" autocomplete="off" enterkeyhint="done"><button class="pri" id="bAddCode">+ Thêm</button></div>
   <div id="cl"></div>
-  <div class="hint">Chọn một mã rồi chụp — ảnh được lưu riêng cho mã đó. Mỗi mã xuất ra 1 file PDF, tên file là mã hàng.</div>
+  <div class="hint">Thêm mã hàng của báo cáo này, chọn “📷 Chụp” để chụp cho từng mã. Mỗi mã xuất ra 1 file PDF, tên file là mã hàng.</div>
 </section>
 
-<section id="cam" class="scr on">
+<section id="cam" class="scr">
   <div id="view">
     <button id="codeBtn" aria-label="Đổi mã hàng">Mã: —</button>
     <video id="vid" playsinline muted autoplay></video>
@@ -192,6 +210,12 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 <input type="file" id="fPick" accept="image/*" multiple hidden>
 <div id="ghost"><img alt=""></div>
 <div id="dlg"><div><p id="dlgT"></p><div class="r"><button id="dlgN">Không</button><button class="pri" id="dlgY">Đồng ý</button></div></div></div>
+<div id="frm"><form autocomplete="off"><h3 id="fTitle">Tạo báo cáo mới</h3>
+  <label>Tên báo cáo / PO# *<input id="fName" required placeholder="VD PO31032193504"></label>
+  <label>Khách hàng<input id="fCust" placeholder="VD AGTC"></label>
+  <label>Nhà máy<input id="fFac"></label>
+  <label>Ngày<input id="fDate" type="date"></label>
+  <div class="r"><button type="button" id="fNo">Hủy</button><button class="pri" type="submit" id="fOk">Tạo</button></div></form></div>
 <div id="toast"></div>
 <div id="prog">Đang tạo PDF…</div>
 
@@ -199,7 +223,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 {
 const $=id=>document.getElementById(id);
 const PAGE_W=595.276, EXPORT_PX=1191; // giống file mẫu: khổ ngang A4, ảnh 144 dpi, mỗi ảnh 1 trang
-let codes=[], curCode=null, bag={}; // mỗi mã hàng 1 bộ ảnh
+let reports=[], curRep=null, codes=[], curCode=null, bag={}; // mỗi mã hàng 1 bộ ảnh
 let items=[], showGrid=true, showLvl=true, stream=null, cur=-1, ed=null;
 const imgCache=new Map();
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -207,29 +231,60 @@ const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='M
 /* ---------- lưu trữ trên máy (IndexedDB) ---------- */
 let dbp=null;
 function db(){ if(!dbp) dbp=new Promise((ok,no)=>{try{const r=indexedDB.open('chup-pdf',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e)}}); return dbp; }
-async function save(){ try{const d=await db();const t=d.transaction('s','readwrite'),st=t.objectStore('s');st.put(Object.entries(bag).flatMap(([c,a])=>a.map(({url,thumb,...k})=>({...k,code:c}))),'items');st.put(codes,'codes');st.put(curCode,'cur');}catch(e){} }
+async function save(){ try{const d=await db();const t=d.transaction('s','readwrite'),st=t.objectStore('s');st.put(Object.entries(bag).flatMap(([c,a])=>a.map(({url,thumb,...k})=>({...k,code:c}))),'items');st.put(codes,'codes');st.put(curCode,'cur');st.put(reports,'reports');st.put(curRep,'curRep');}catch(e){} }
 async function load(){
   try{const d=await db();const g=k=>new Promise(ok=>{const r=d.transaction('s').objectStore('s').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(undefined);});
-    const v=(await g('items'))||[]; codes=(await g('codes'))||[]; curCode=(await g('cur'))||null;
+    const v=(await g('items'))||[]; codes=(await g('codes'))||[]; curCode=(await g('cur'))||null; reports=(await g('reports'))||[]; curRep=(await g('curRep'))||null;
     for(const k of v){ let c=k.code; if(!c||!codes.some(x=>x.id===c)){ let def=codes.find(x=>x.old); if(!def){def={id:'c'+Date.now().toString(36),name:'Chưa đặt mã',old:1};codes.push(def);} c=def.id; } (bag[c]||(bag[c]=[])).push({...k,code:c,url:URL.createObjectURL(k.blob)}); }
     for(const a of Object.values(bag)) for(const it of a) await mkThumb(it);
   }catch(e){}
-  if(!codes.some(x=>x.id===curCode)) curCode=codes[0]?codes[0].id:null;
-  setCode(curCode,true);
-  if(!codes.length){ show('codes'); setTimeout(()=>$('newCode').focus(),300); }
+  /* bản trước chưa có báo cáo: gom các mã cũ vào 1 báo cáo */
+  const orphan=codes.filter(c=>!reports.some(r=>r.id===c.rid)); if(orphan.length){ const r={id:'r'+Date.now().toString(36),name:'Báo cáo cũ',cust:'',fac:'',date:new Date().toISOString().slice(0,10),created:Date.now()}; reports.push(r); for(const c of orphan) c.rid=r.id; }
+  if(!codes.some(x=>x.id===curCode)) curCode=null;
+  renderReps(); show('reps');
 }
+function repCodes(rid){ return codes.filter(c=>c.rid===rid); }
+function fmtD(d){ if(!d) return ''; const [y,m,dd]=String(d).split('-'); return dd?`${dd}/${m}/${y}`:d; }
+function renderReps(){
+  const L=[...reports].sort((a,b)=>(b.created||0)-(a.created||0));
+  $('rl').innerHTML=L.length?L.map(r=>{const cs=repCodes(r.id),n=cs.reduce((a,c)=>a+(bag[c.id]||[]).length,0);return `<div class="rp" data-r="${r.id}"><div><b>${esc(r.name)}</b><span class="sub">${[r.cust,r.fac,fmtD(r.date)].filter(Boolean).map(esc).join(' · ')}</span></div><small>${cs.length} mã hàng · ${n} ảnh</small><div class="ac"><button class="pri" data-a="open">Mở</button><button data-a="edit">✎ Sửa</button><button class="dng" data-a="del">Xóa</button></div></div>`}).join('')
+    :'<div class="empty">Chưa có báo cáo nào. Bấm “＋ Tạo báo cáo mới” để bắt đầu.</div>';
+}
+function openRep(id){ curRep=id; const r=reports.find(x=>x.id===id); $('rTitle').innerHTML=esc(r.name)+(r.cust||r.date?`<span class="sub">${[r.cust,fmtD(r.date)].filter(Boolean).map(esc).join(' · ')}</span>`:'');
+  if(!codes.some(c=>c.id===curCode&&c.rid===id)){ const f=repCodes(id)[0]; curCode=null; setCode(f?f.id:null,true); } else setCode(curCode,true);
+  renderCodes(); show('codes'); save(); if(!repCodes(id).length) setTimeout(()=>$('newCode').focus(),300); }
+let frmEdit=null;
+function repForm(id){ frmEdit=id||null; const r=id?reports.find(x=>x.id===id):null;
+  $('fTitle').textContent=r?'Sửa báo cáo':'Tạo báo cáo mới'; $('fOk').textContent=r?'Lưu':'Tạo';
+  $('fName').value=r?r.name:''; $('fCust').value=r?r.cust||'':''; $('fFac').value=r?r.fac||'':''; $('fDate').value=r?r.date||'':new Date().toISOString().slice(0,10);
+  $('frm').classList.add('on'); setTimeout(()=>$('fName').focus(),100); }
+$('frm').querySelector('form').onsubmit=e=>{ e.preventDefault(); const name=$('fName').value.trim(); if(!name) return;
+  const v={name,cust:$('fCust').value.trim(),fac:$('fFac').value.trim(),date:$('fDate').value};
+  $('frm').classList.remove('on');
+  if(frmEdit){ Object.assign(reports.find(x=>x.id===frmEdit),v); save(); renderReps(); if(curRep===frmEdit&&$('codes').classList.contains('on')) openRep(frmEdit); toast('Đã lưu báo cáo'); }
+  else{ const r={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),created:Date.now(),...v}; reports.push(r); renderReps(); openRep(r.id); toast('Đã tạo báo cáo — thêm mã hàng để chụp'); } };
+$('fNo').onclick=()=>$('frm').classList.remove('on');
+$('bNewRep').onclick=()=>repForm();
+$('bEditRep').onclick=()=>repForm(curRep);
+$('rl').addEventListener('click',async e=>{ const card=e.target.closest('.rp'); if(!card) return; const id=card.dataset.r, b=e.target.closest('button[data-a]'), a=b?b.dataset.a:'open';
+  if(a==='open') openRep(id);
+  else if(a==='edit') repForm(id);
+  else if(a==='del'){ const cs=repCodes(id),n=cs.reduce((s,c)=>s+(bag[c.id]||[]).length,0); if(!await ask(`Xóa báo cáo ${reports.find(x=>x.id===id).name}${n?` cùng ${cs.length} mã hàng và ${n} ảnh`:''}? Không lấy lại được.`)) return;
+    for(const c of cs){ for(const it of bag[c.id]||[]){ imgCache.delete(it.id); URL.revokeObjectURL(it.url); if(it.thumb) URL.revokeObjectURL(it.thumb); } delete bag[c.id]; }
+    codes=codes.filter(c=>c.rid!==id); reports=reports.filter(r=>r.id!==id); if(curRep===id){curRep=null;curCode=null;items=[];} save(); renderReps(); toast('Đã xóa báo cáo'); } });
 function codeName(id){ const c=codes.find(x=>x.id===id); return c?c.name:''; }
 function safeName(t){ return (String(t||'').trim().replace(/[\\/:*?"<>|]+/g,'-')||'anh'); }
-function setCode(id,quiet){ curCode=id; items=id?(bag[id]||(bag[id]=[])):[]; $('codeBtn').textContent=id?'Mã: '+codeName(id):'Chọn mã hàng'; $('fname').value=id?safeName(codeName(id)):today(); refresh(); renderCodes(); if(!quiet) save(); }
+function setCode(id,quiet){ curCode=id; items=id?(bag[id]||(bag[id]=[])):[]; $('codeBtn').textContent=id?'Mã: '+codeName(id):'Chọn mã hàng';if(id)renderReps(); $('fname').value=id?safeName(codeName(id)):today(); refresh(); renderCodes(); if(!quiet) save(); }
 function renderCodes(){
-  $('cl').innerHTML=codes.length?codes.map(c=>{const a=bag[c.id]||[],t=a[0]&&(a[0].thumb||a[0].url);return `<div class="cd${c.id===curCode?' cur':''}" data-c="${c.id}"><div class="im" style="${t?`background-image:url('${t}')`:''}">${t?'':'Chưa có ảnh'}</div><div><b>${esc(c.name)}</b><small>${a.length} ảnh${c.id===curCode?' · đang chọn':''}</small></div><div class="ac"><button class="pri" data-a="shoot">📷 Chụp</button><button data-a="gal">Ảnh</button><button data-a="pdf" ${a.length?'':'disabled'}>Xuất PDF</button><button data-a="ren">Đổi tên</button><button class="dng" data-a="del">Xóa</button></div></div>`}).join('')
+  const RC=repCodes(curRep);
+  $('cl').innerHTML=RC.length?RC.map(c=>{const a=bag[c.id]||[],t=a[0]&&(a[0].thumb||a[0].url);return `<div class="cd${c.id===curCode?' cur':''}" data-c="${c.id}"><div class="im" style="${t?`background-image:url('${t}')`:''}">${t?'':'Chưa có ảnh'}</div><div><b>${esc(c.name)}</b><small>${a.length} ảnh${c.id===curCode?' · đang chọn':''}</small></div><div class="ac"><button class="pri" data-a="shoot">📷 Chụp</button><button data-a="gal">Ảnh</button><button data-a="pdf" ${a.length?'':'disabled'}>Xuất PDF</button><button data-a="ren">Đổi tên</button><button class="dng" data-a="del">Xóa</button></div></div>`}).join('')
     :'<div class="empty">Chưa có mã hàng nào. Nhập mã ở ô phía trên rồi bấm “+ Thêm”.</div>';
-  $('bAll').disabled=!codes.some(c=>(bag[c.id]||[]).length);
+  $('bAll').disabled=!RC.some(c=>(bag[c.id]||[]).length);
 }
 function esc(t){ return String(t).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 function addCode(){ const n=$('newCode').value.trim(); if(!n){ $('newCode').focus(); return; }
-  const ex=codes.find(x=>x.name.toLowerCase()===n.toLowerCase()); if(ex){ setCode(ex.id); toast('Mã này đã có — đã chọn'); show('cam'); return; }
-  const c={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:n}; codes.push(c); bag[c.id]=[]; $('newCode').value=''; setCode(c.id); toast('Đã tạo mã '+n+' — bắt đầu chụp'); show('cam'); }
+  const ex=repCodes(curRep).find(x=>x.name.toLowerCase()===n.toLowerCase()); if(ex){ setCode(ex.id); toast('Mã này đã có — đã chọn'); show('cam'); return; }
+  if(!curRep) return; const c={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:n,rid:curRep}; codes.push(c); bag[c.id]=[]; $('newCode').value=''; setCode(c.id); toast('Đã tạo mã '+n+' — bắt đầu chụp'); show('cam'); }
 
 /* ---------- tiện ích ---------- */
 function toast(t,ms=2400){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',ms);}
@@ -334,7 +389,7 @@ function refresh(){
   $('gl').innerHTML=items.length? items.map((it,i)=>`<div class="it" data-i="${i}"><img src="${it.thumb||it.url}" alt="Trang ${i+1}"><span>${i+1}</span></div>`).join('')
     : '<div class="empty">Chưa có ảnh nào. Quay lại camera để chụp, hoặc bấm “+ Thêm ảnh”.</div>';
 }
-function show(id){ for(const s of document.querySelectorAll('.scr')) s.classList.toggle('on',s.id===id); if(id==='cam') setTimeout(layoutGrid,50); }
+function show(id){ for(const s of document.querySelectorAll('.scr')) s.classList.toggle('on',s.id===id); if(id==='cam'){ if(!stream) startCam(); setTimeout(layoutGrid,50); } }
 
 /* kéo thả đổi vị trí: giữ 300ms rồi kéo */
 let dr=null;
@@ -463,7 +518,7 @@ async function exportCodes(ids){
   $('prog').style.display='none'; await deliver(files);
 }
 $('bPdf').onclick=()=>{ if(items.length&&curCode) exportCodes([curCode]); };
-$('bAll').onclick=()=>exportCodes(codes.map(c=>c.id));
+$('bAll').onclick=()=>exportCodes(repCodes(curRep).map(c=>c.id));
 $('bAddCode').onclick=addCode; $('newCode').addEventListener('keydown',e=>{ if(e.key==='Enter') addCode(); });
 $('cl').addEventListener('click',async e=>{
   const b=e.target.closest('button[data-a]'), card=e.target.closest('.cd'); if(!card) return; const id=card.dataset.c, a=b?b.dataset.a:'gal';
@@ -473,11 +528,11 @@ $('cl').addEventListener('click',async e=>{
   else if(a==='ren'){ const c=codes.find(x=>x.id===id); const n=prompt('Đổi tên mã hàng',c.name); if(n&&n.trim()){ c.name=n.trim(); delete c.old; setCode(curCode); } }
   else if(a==='del'){ const n=(bag[id]||[]).length; if(!await ask(`Xóa mã ${codeName(id)}${n?` và ${n} ảnh của mã này`:''}?`)) return;
     for(const it of bag[id]||[]){ imgCache.delete(it.id); URL.revokeObjectURL(it.url); if(it.thumb) URL.revokeObjectURL(it.thumb); }
-    delete bag[id]; codes=codes.filter(x=>x.id!==id); setCode(codes.some(x=>x.id===curCode)?curCode:(codes[0]?codes[0].id:null)); toast('Đã xóa mã'); }
+    delete bag[id]; codes=codes.filter(x=>x.id!==id); setCode(codes.some(x=>x.id===curCode)?curCode:(repCodes(curRep)[0]?repCodes(curRep)[0].id:null)); toast('Đã xóa mã'); }
 });
 $('codeBtn').onclick=()=>{ renderCodes(); show('codes'); };
 $('gCodes').onclick=()=>{ renderCodes(); show('codes'); };
-$('cBack').onclick=()=>{ if(!curCode){ toast('Tạo mã hàng trước'); return; } show('cam'); };
+$('cBack').onclick=()=>{ renderReps(); show('reps'); };
 
 /* ---------- nút bấm ---------- */
 $('shut').onclick=()=>{ askMotion(); shoot(); };
@@ -491,7 +546,7 @@ $('gBack').onclick=()=>show('cam');
 $('tGrid').onclick=e=>{ showGrid=!showGrid; e.currentTarget.setAttribute('aria-pressed',showGrid); layoutGrid(); };
 $('tLvl').onclick=e=>{ showLvl=!showLvl; e.currentTarget.setAttribute('aria-pressed',showLvl); askMotion(); drawLevel(); };
 
-load(); startCam(); drawLevel();
+load(); drawLevel();
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')) try{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(e){}
 }
 </script>

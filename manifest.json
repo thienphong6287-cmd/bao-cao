@@ -1,7 +1,7 @@
 {
   "name": "Chụp hình PDF",
   "short_name": "Chụp PDF",
-  "description": "Chụp ảnh có lưới và thước cân bằng, sửa, sắp xếp rồi xuất PDF",
+  "description": "Báo cáo chụp hình theo mã hàng: chụp ảnh có lưới và thước cân bằng, sửa, sắp xếp rồi xuất PDF",
   "lang": "vi",
   "start_url": "./",
   "scope": "./",
