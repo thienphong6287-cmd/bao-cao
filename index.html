@@ -136,11 +136,11 @@ input[type=range]{width:100%;accent-color:#ffd84a;height:32px}
 
 <!-- 1. Danh sách báo cáo: mỗi mã hàng là 1 báo cáo -->
 <section id="home" class="scr on">
-  <div class="hd"><img src="logo.png" alt="Ergoing Group Limited"><h1>Báo cáo chụp hình</h1></div>
+  <div class="hd"><img src="icon-192.png" alt="" style="height:30px;padding:0;border-radius:7px"><h1>Báo cáo chụp hình</h1></div>
   <div class="body">
     <div class="c">
       <button class="pri big" id="bNew">＋ Tạo báo cáo mới</button>
-      <p class="tip">Mỗi mã hàng là 1 báo cáo. Ảnh lưu trong máy này; xuất ra PDF, mỗi trang có logo ở trên.</p>
+      <p class="tip">Mỗi mã hàng là 1 báo cáo. Ảnh lưu trong máy này; xuất ra PDF, mỗi ảnh 1 trang.</p>
     </div>
     <div id="rl" style="display:grid;gap:10px"></div>
   </div>
@@ -215,7 +215,7 @@ input[type=range]{width:100%;accent-color:#ffd84a;height:32px}
 <script>
 {
 const $=id=>document.getElementById(id);
-const PAGE_W=595.276, EXPORT_PX=1191, HDR=40, LOGO_H=18, LOGO_X=20; // trang rộng A4, ảnh 144 dpi, dải logo 40pt ở trên
+const PAGE_W=595.276, EXPORT_PX=1191; // trang rộng A4, ảnh 144 dpi
 let reps=[], bag={}, rid=null, items=[], showGrid=true, showLvl=true, stream=null, cur=-1, ed=null;
 const imgCache=new Map();
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -456,36 +456,33 @@ $('ePrev').onclick=()=>moveTo(-1); $('eNext').onclick=()=>moveTo(1);
 $('eDel').onclick=async()=>{ if(!await ask(`Xóa ảnh ${cur+1}?`)) return; const [it]=items.splice(cur,1); dropImg(it); ed=null; touch(); refresh(); save(); show('rep'); toast('Đã xóa ảnh'); };
 addEventListener('resize',()=>{ if(ed&&$('edt').classList.contains('on')) drawBase(); });
 
-/* ---------- xuất PDF: mỗi ảnh 1 trang, logo nhỏ ở trên mỗi trang ---------- */
-let logoP=null;
-function logoJpg(){ if(!logoP) logoP=(async()=>{ try{ const i=await new Promise((ok,no)=>{const m=new Image();m.onload=()=>ok(m);m.onerror=no;m.src='logo.png';});
-  const cv=document.createElement('canvas'); cv.width=i.naturalWidth; cv.height=i.naturalHeight; const x=cv.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,cv.width,cv.height); x.drawImage(i,0,0);
-  const b=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',.95)); return {w:cv.width,h:cv.height,data:new Uint8Array(await b.arrayBuffer())}; }catch(e){ return null; } })(); return logoP; }
+/* ---------- xuất PDF: mỗi ảnh 1 trang, rộng khổ A4 (595pt), mở ở 100% và cuộn liền các trang ---------- */
 async function buildPdf(list){
   const enc=new TextEncoder(), parts=[], offs=[]; let len=0;
   const put=x=>{ const u=typeof x==='string'?enc.encode(x):x; parts.push(u); len+=u.length; };
   const obj=(n,body,stream)=>{ offs[n]=len; put(`${n} 0 obj\n${body}\n`); if(stream){ put('stream\n'); put(stream); put('\nendstream\n'); } put('endobj\n'); };
   put('%PDF-1.4\n'); put(new Uint8Array([37,226,227,207,211,10]));
-  const lg=await logoJpg(), n=list.length, kids=[];
+  const n=list.length, kids=[];
   for(let i=0;i<n;i++) kids.push(`${4+i*3} 0 R`);
-  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  /* OpenAction XYZ zoom 1 = mở ở 100%; OneColumn = cuộn liền một cột từ trang đầu tới trang cuối */
+  obj(1,`<< /Type /Catalog /Pages 2 0 R /PageLayout /OneColumn /PageMode /UseNone /OpenAction [4 0 R /XYZ null null 1] /ViewerPreferences << /DisplayDocTitle true >> >>`);
   obj(2,`<< /Type /Pages /Count ${n} /Kids [${kids.join(' ')}] >>`);
-  if(lg) obj(3,`<< /Type /XObject /Subtype /Image /Width ${lg.w} /Height ${lg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${lg.data.length} >>`,lg.data);
-  else obj(3,'<< >>');
-  const lw=lg?+(LOGO_H*lg.w/lg.h).toFixed(3):0;
+  const d=new Date(),pp=v=>String(v).padStart(2,'0');
+  obj(3,`<< /Producer (Bao cao chup hinh) /CreationDate (D:${d.getFullYear()}${pp(d.getMonth()+1)}${pp(d.getDate())}${pp(d.getHours())}${pp(d.getMinutes())}${pp(d.getSeconds())}) >>`);
   for(let i=0;i<n;i++){
     $('prog').textContent=`Đang tạo PDF… ảnh ${i+1}/${n}`;
     const cv=await render(list[i],EXPORT_PX);
     const jb=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',.88)); const jpg=new Uint8Array(await jb.arrayBuffer());
-    const w=PAGE_W, ih=+(PAGE_W*cv.height/cv.width).toFixed(3), h=+(ih+HDR).toFixed(3), p=4+i*3;
-    const cs=enc.encode(`q 1 1 1 rg 0 0 ${w} ${h} re f Q q ${w} 0 0 ${ih} 0 0 cm /Im0 Do Q`+(lg?` q ${lw} 0 0 ${LOGO_H} ${LOGO_X} ${+(ih+(HDR-LOGO_H)/2).toFixed(3)} cm /Lg Do Q`:''));
-    obj(p,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im0 ${p+1} 0 R${lg?' /Lg 3 0 R':''} >> >> /Contents ${p+2} 0 R >>`);
+    const w=PAGE_W, h=+(PAGE_W*cv.height/cv.width).toFixed(3), p=4+i*3;
+    const cs=enc.encode(`q ${w} 0 0 ${h} 0 0 cm /Im0 Do Q`);
+    obj(p,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /ProcSet [/PDF /ImageC] /XObject << /Im0 ${p+1} 0 R >> >> /Contents ${p+2} 0 R >>`);
     obj(p+1,`<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>`,jpg);
     obj(p+2,`<< /Length ${cs.length} >>`,cs);
+    cv.width=cv.height=0;
   }
   const total=4+n*3, xr=len;
   let x=`xref\n0 ${total}\n0000000000 65535 f \n`; for(let k=1;k<total;k++) x+=String(offs[k]).padStart(10,'0')+' 00000 n \n';
-  put(x+`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF\n`);
+  put(x+`trailer\n<< /Size ${total} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${xr}\n%%EOF\n`);
   return new Blob(parts,{type:'application/pdf'});
 }
 let dl=null; if(window.claude&&claude.use) claude.use('downloads').then(d=>dl=d).catch(()=>{});
